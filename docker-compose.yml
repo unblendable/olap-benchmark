@@ -1,0 +1,220 @@
+version: "3.8"
+
+services:
+  # -----------------------------
+  # Infra: ZooKeeper + Kafka
+  # -----------------------------
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.2.2
+    container_name: zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  kafka:
+    image: confluentinc/cp-kafka:7.2.2
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+
+  kafka_exporter:
+    image: danielqsj/kafka-exporter:latest
+    container_name: kafka_exporter
+    depends_on:
+      - kafka
+    ports:
+      - "9308:9308"
+    environment:
+      KAFKA_SERVER: kafka:9092
+    restart: always
+
+  kafka_ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka_ui
+    depends_on:
+      - kafka
+    ports:
+      - "8080:8080"   # UI: http://localhost:8080
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+
+  # -----------------------------
+  # ClickHouse + exporter
+  # -----------------------------
+  clickhouse:
+    image: clickhouse/clickhouse-server:latest
+    container_name: clickhouse
+    ports:
+      - "8123:8123"   # HTTP
+      - "9000:9000"   # Native
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    environment:
+      CLICKHOUSE_USER: admin
+      CLICKHOUSE_PASSWORD: admin
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+
+  clickhouse_exporter:
+    image: f1yegor/clickhouse-exporter:latest
+    container_name: clickhouse_exporter
+    depends_on:
+      - clickhouse
+    ports:
+      - "9116:9116"
+    environment:
+      CLICKHOUSE_EXPORTER_CLICKHOUSE_URL: "http://admin:admin@clickhouse:8123"
+      CLICKHOUSE_EXPORTER_SCRAPE_SYSTEM_METRICS: "1"
+      CLICKHOUSE_EXPORTER_SCRAPE_ASYNC_METRICS: "1"
+      CLICKHOUSE_EXPORTER_SCRAPE_EVENTS: "1"
+      CLICKHOUSE_EXPORTER_SCRAPE_TABLE_METRICS: "1"
+      CLICKHOUSE_EXPORTER_CLICKHOUSE_SYSTEM_METRICS_URL: http://admin:admin@clickhouse:8123
+
+  # -----------------------------
+  # Druid cluster (minimal)
+  # ใช้ image apache/druid:30.0.0 + env file
+  # -----------------------------
+  postgres:
+    image: postgres:15
+    container_name: druid_postgres
+    environment:
+      - POSTGRES_PASSWORD=FoolishPassword
+      - POSTGRES_USER=druid
+      - POSTGRES_DB=druid
+    volumes:
+      - metadata_data:/var/lib/postgresql/data
+
+  druid_coordinator:
+    image: apache/druid:30.0.0
+    container_name: druid_coordinator
+    depends_on:
+      - zookeeper
+      - postgres
+    command: ["coordinator"]
+    env_file:
+      - environment
+    volumes:
+      - druid_shared:/opt/shared
+      - coordinator_var:/opt/druid/var
+    ports:
+      - "8081:8081"
+
+  druid_broker:
+    image: apache/druid:30.0.0
+    container_name: druid_broker
+    depends_on:
+      - zookeeper
+      - postgres
+      - druid_coordinator
+    command: ["broker"]
+    env_file:
+      - environment
+    volumes:
+      - broker_var:/opt/druid/var
+    ports:
+      - "8082:8082"
+
+  druid_historical:
+    image: apache/druid:30.0.0
+    container_name: druid_historical
+    depends_on:
+      - zookeeper
+      - postgres
+      - druid_coordinator
+    command: ["historical"]
+    env_file:
+      - environment
+    volumes:
+      - druid_shared:/opt/shared
+      - historical_var:/opt/druid/var
+    ports:
+      - "8083:8083"
+
+  druid_middlemanager:
+    image: apache/druid:30.0.0
+    container_name: druid_middlemanager
+    depends_on:
+      - zookeeper
+      - postgres
+      - druid_coordinator
+    command: ["middleManager"]
+    env_file:
+      - environment
+    volumes:
+      - druid_shared:/opt/shared
+      - middle_var:/opt/druid/var
+      - ./data:/shared/data
+    ports:
+      - "8091:8091"
+      - "8100-8105:8100-8105"
+
+  druid_router:
+    image: apache/druid:30.0.0
+    container_name: druid_router
+    depends_on:
+      - zookeeper
+      - postgres
+      - druid_coordinator
+    command: ["router"]
+    env_file:
+      - environment
+    volumes:
+      - router_var:/opt/druid/var
+    ports:
+      - "8888:8888"   # Druid console: http://localhost:8888
+
+  # -----------------------------
+  # Monitoring: Prometheus + Grafana + Node exporter
+  # -----------------------------
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    depends_on:
+      - node_exporter
+      - clickhouse_exporter
+      - kafka_exporter
+      - druid_router
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    depends_on:
+      - prometheus
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-storage:/var/lib/grafana
+
+  node_exporter:
+    image: prom/node-exporter:latest
+    container_name: node_exporter
+    ports:
+      - "9100:9100"
+
+volumes:
+  clickhouse-data:
+  grafana-storage:
+  metadata_data:
+  druid_shared:
+  middle_var:
+  historical_var:
+  broker_var:
+  coordinator_var:
+  router_var:
+

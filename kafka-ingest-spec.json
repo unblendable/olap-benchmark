@@ -1,0 +1,59 @@
+{
+  "type": "kafka",
+  "spec": {
+    "dataSchema": {
+      "dataSource": "tx_stream2",
+      "timestampSpec": {
+        "column": "event_time",
+        "format": "iso"
+      },
+      "dimensionsSpec": {
+        "dimensions": [
+          { "type": "string", "name": "id" },
+          { "type": "string", "name": "user_id" },
+          { "type": "string", "name": "product_id" },
+          { "type": "string", "name": "category" },
+          { "type": "string", "name": "note" }
+        ],
+        "dimensionExclusions": ["__time", "amount", "event_time"]
+      },
+      "metricsSpec": [
+        { "type": "doubleSum", "name": "amount", "fieldName": "amount" }
+      ],
+      "granularitySpec": {
+        "type": "uniform",
+        "segmentGranularity": "HOUR",
+        "queryGranularity": { "type": "none" },
+        "rollup": true
+      }
+    },
+
+    "ioConfig": {
+      "type": "kafka",
+      "topic": "tx_stream",
+      "consumerProperties": {
+        "bootstrap.servers": "kafka:9092",
+        "group.id": "tx_stream_group"
+      },
+      "inputFormat": {
+        "type": "json"
+      },
+
+      "useEarliestOffset": false,
+      "resetOffsetAutomatically": true,
+
+      "taskCount": 1,
+      "replicas": 1,
+      "taskDuration": "PT3600S"
+    },
+
+    "tuningConfig": {
+      "type": "kafka",
+      "maxRowsInMemory": 250000,
+      "intermediatePersistPeriod": "PT10M",
+      "logParseExceptions": false,
+      "maxParseExceptions": 2147483647
+    }
+  }
+}
+

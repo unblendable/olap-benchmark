@@ -1,0 +1,55 @@
+{
+  "type": "kafka",
+  "spec": {
+    "dataSchema": {
+      "dataSource": "tx_stream",
+      "timestampSpec": {
+        "column": "event_time",
+        "format": "iso"
+      },
+      "dimensionsSpec": {
+        "dimensions": [
+          "id",
+          "user_id",
+          "product_id",
+          "category",
+          "note"
+        ]
+      },
+      "metricsSpec": [
+        {
+          "type": "doubleSum",
+          "name": "amount",
+          "fieldName": "amount"
+        }
+      ],
+      "granularitySpec": {
+        "type": "uniform",
+        "queryGranularity": "none",
+        "segmentGranularity": "hour"
+      }
+    },
+
+    "ioConfig": {
+      "type": "kafka",
+      "topic": "tx_stream",
+
+      "consumerProperties": {
+        "bootstrap.servers": "kafka:9092",
+        "group.id": "tx_stream_group" 
+      },
+
+      "useEarliestOffset": false,
+      "inputFormat": {
+        "type": "json"
+      }
+    },
+
+    "tuningConfig": {
+      "type": "kafka",
+      "maxRowsInMemory": 250000,
+      "maxRowsPerSegment": 3000000
+    }
+  }
+}
+

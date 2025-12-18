@@ -1,0 +1,10 @@
+{
+  "partitions": [
+    {
+      "topic": "tx_stream",
+      "partition": 0,
+      "offset": 0
+    }
+  ],
+  "version": 1
+}

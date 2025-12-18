@@ -1,0 +1,46 @@
+{
+  "type": "index_parallel",
+  "spec": {
+    "ioConfig": {
+      "type": "index_parallel",
+      "inputSource": {
+        "type": "local",
+        "baseDir": "/shared/data",
+        "filter": "input.json"
+      },
+      "inputFormat": {
+        "type": "json"
+      }
+    },
+    "dataSchema": {
+      "dataSource": "transactions_batch",
+      "timestampSpec": {
+        "column": "event_time",
+        "format": "auto"
+      },
+      "dimensionsSpec": {
+        "dimensions": [
+          "id",
+          "user_id",
+          "product_id",
+          "amount",
+          "category",
+          "note"
+        ]
+      },
+      "granularitySpec": {
+        "type": "uniform",
+        "segmentGranularity": "day",
+        "queryGranularity": "none",
+        "rollup": false
+      }
+    },
+    "tuningConfig": {
+      "type": "index_parallel",
+      "maxNumTasks": 3,
+      "chatThreads": 2,
+      "forceGuaranteedRollup": false
+    }
+  }
+}
+

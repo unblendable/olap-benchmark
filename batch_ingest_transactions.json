@@ -1,0 +1,51 @@
+{
+  "type": "index_parallel",
+  "spec": {
+    "ioConfig": {
+      "type": "index_parallel",
+      "inputSource": {
+        "type": "local",
+        "baseDir": "/tmp",
+        "filter": "transactions.csv"
+      },
+      "inputFormat": {
+        "type": "csv",
+        "findColumnsFromHeader": true,
+        "columns": [
+          "id", "event_time", "user_id", "product_id", "amount", "category", "note"
+        ]
+      }
+    },
+    "tuningConfig": {
+      "type": "index_parallel",
+      "maxRowsPerSegment": 500000
+    },
+    "dataSchema": {
+      "dataSource": "transactions",
+      "timestampSpec": {
+        "column": "event_time",
+        "format": "auto"
+      },
+      "dimensionsSpec": {
+        "dimensions": [
+          "id",
+          "user_id",
+          "product_id",
+          "category",
+          "note"
+        ]
+      },
+      "metricsSpec": [
+        { "name": "amount_sum", "type": "doubleSum", "fieldName": "amount" },
+        { "name": "count", "type": "count" }
+      ],
+      "granularitySpec": {
+        "type": "uniform",
+        "segmentGranularity": "day",
+        "queryGranularity": "none",
+        "rollup": true
+      }
+    }
+  }
+}
+

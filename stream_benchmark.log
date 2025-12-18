@@ -1,0 +1,19 @@
+===== STREAMING BENCHMARK PRO =====
+Target Events: 100000
+>>> Stopping ClickHouse consumption...
+>>> Snapshot Prometheus metric BEFORE
+>>> Producing 100000 events into Kafka topic 'tx_stream'...
+>>> Starting ClickHouse consumer...
+>>> Waiting ingestion completion...
+Consumed: 0 / 100000
+Consumed: 0 / 100000
+Consumed: 0 / 100000
+Consumed: 0 / 100000
+Consumed: 0 / 100000
+Consumed: 0 / 100000
+Consumed: 0 / 100000
+Consumed: 0 / 100000
+Consumed: 0 / 100000
+Consumed: 0 / 100000
+Consumed: 0 / 100000
+Consumed: 0 / 100000
